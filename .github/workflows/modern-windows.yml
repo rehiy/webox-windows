@@ -1,0 +1,47 @@
+name: Build and test modern Windows package
+on:
+  pull_request:
+    paths:
+      - 'modern/**'
+      - '.github/workflows/modern-windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python modern/build_package.py
+      - name: Start and smoke test services
+        shell: powershell
+        run: |
+          $root = Resolve-Path dist/webox
+          try {
+            & "$root/WeBox.ps1" Install -HttpPort 18080 -MysqlPort 13306 -RedisPort 16379 -PhpPort 19701
+            Set-Content "$root/webroot/smoke.php" '<?php echo extension_loaded("redis") && extension_loaded("pdo_mysql") ? "WEBOX_OK" : "FAIL";'
+            $success = $false
+            for ($i=0; $i -lt 30; $i++) {
+              try {
+                if ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:18080/smoke.php).Content -eq 'WEBOX_OK') { $success = $true; break }
+              } catch { Start-Sleep -Seconds 2 }
+            }
+            if (-not $success) { throw 'PHP/HTTP smoke test failed' }
+            & "$root/module/redis/redis-cli.exe" -p 16379 ping
+            if ($LASTEXITCODE -ne 0) { throw 'Redis smoke test failed' }
+            & "$root/module/mysql/bin/mariadb.exe" -h 127.0.0.1 -P 13306 -u root -e "SELECT 1;"
+            if ($LASTEXITCODE -ne 0) { throw 'MariaDB smoke test failed' }
+          } finally {
+            & "$root/WeBox.ps1" Remove
+            Remove-Item "$root/webroot/smoke.php" -ErrorAction SilentlyContinue
+          }
+      - name: Remove generated test configuration and data
+        shell: powershell
+        run: Remove-Item dist/webox/config,dist/webox/storage -Recurse -Force
+      - uses: actions/upload-artifact@v6
+        with:
+          name: webox-windows-x64
+          path: dist/webox
