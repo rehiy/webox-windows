@@ -20,8 +20,8 @@ jobs:
         shell: powershell
         run: |
           $root = Resolve-Path dist/webox
-          & "$root/WeBox.ps1" Install -HttpPort 18080 -MysqlPort 13306 -RedisPort 16379 -PhpPort 19701
           try {
+            & "$root/WeBox.ps1" Install -HttpPort 18080 -MysqlPort 13306 -RedisPort 16379 -PhpPort 19701
             Set-Content "$root/webroot/smoke.php" '<?php echo extension_loaded("redis") && extension_loaded("pdo_mysql") ? "WEBOX_OK" : "FAIL";'
             $success = $false
             for ($i=0; $i -lt 30; $i++) {

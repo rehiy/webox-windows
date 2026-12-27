@@ -44,11 +44,14 @@ def unpack(archive, output, prefix=None):
                 if not name.startswith(prefix + "/"):
                     raise ValueError(f"Unexpected archive entry: {name}")
                 name = name[len(prefix) + 1:]
-            if not name or info.is_dir():
+            if not name:
                 continue
             destination = (output / name).resolve()
             if not destination.is_relative_to(output.resolve()):
                 raise ValueError(f"Unsafe archive entry: {name}")
+            if info.is_dir():
+                destination.mkdir(parents=True, exist_ok=True)
+                continue
             destination.parent.mkdir(parents=True, exist_ok=True)
             with source.open(info) as stream, destination.open("wb") as file:
                 shutil.copyfileobj(stream, file)
