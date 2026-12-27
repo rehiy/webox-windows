@@ -64,3 +64,7 @@
   - 编辑runtime\config.php，修改[WB.SQL]的值
   - 建立[WB.SQL]对应目录，并移动原MariaDB数据到[WB.SQL]目录
   - 运行WeBox.bat，选择[重建配置]，再选择[重启服务]
+
+## 现代 Windows x64 构建
+
+当前开发包构建入口为 `python modern/build_package.py`，组件及使用方法见 [modern/README.md](modern/README.md)。原仓库内的旧二进制仅保留历史兼容；新包通过 CI 生成独立产物，不覆盖旧数据目录。
